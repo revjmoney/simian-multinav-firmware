@@ -27,6 +27,7 @@
 #include "motor_server.h"
 #include "sensor_server_app.h"  /* For SENSOR_SERVER_APP_Handle_ViewChange() */
 #include "stm32_seq.h"
+#include "module_config.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -106,6 +107,7 @@ void MOTOR_SERVER_Notification(MOTOR_SERVER_NotificationEvt_t *p_Notification)
 
     case MOTOR_SERVER_MCMD_CHAR_WRITE_NO_RESP_EVT:
       /* USER CODE BEGIN Service2Char1_WRITE_NO_RESP_EVT */
+      if (!ModuleSec_Allowed(p_Notification->ConnectionHandle)) break;   /* Simian */
     	// Check if this is a view command (first byte = 'v' = 0x76)
     	if (p_Notification->DataTransfered.Length >= 2 && 
     	    p_Notification->DataTransfered.p_Payload[0] == 'v')

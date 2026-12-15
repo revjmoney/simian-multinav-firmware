@@ -60,7 +60,7 @@ typedef struct{
 /* Private macros ------------------------------------------------------------*/
 #define CHARACTERISTIC_DESCRIPTOR_ATTRIBUTE_OFFSET        2
 #define CHARACTERISTIC_VALUE_ATTRIBUTE_OFFSET             1
-#define BLIST_STATE_CHAR_SIZE        1	/* BList state Char Characteristic size */
+#define BLIST_STATE_CHAR_SIZE        64	/* Simian: was 1; config commands (0xC1 name, 0xC2 PIN) are longer */
 #define BLIST_CHAR_SIZE        255	/* BList Char Characteristic size */
 /* USER CODE BEGIN PM */
 

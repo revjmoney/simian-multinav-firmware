@@ -25,6 +25,7 @@
 #include "gatt_client_app.h"     /* For subscribing to peer sensors */
 #include "ble.h"
 #include "stm32_seq.h"           /* For UTIL_SEQ_SetTask */
+#include "module_config.h"       /* Simian: module marker in adverts */
 #include <string.h>
 #include <stdlib.h>  /* For malloc/free in test data exchange */
 
@@ -383,7 +384,8 @@ void DualRole_OnAdvertisingReport(uint8_t addr_type, uint8_t *addr, uint8_t data
     device_list[device_count].name[name_len] = '\0';
     device_list[device_count].name_len = name_len;
     device_list[device_count].rssi = rssi;
-    
+    device_list[device_count].is_module = ModuleCfg_AdvHasModuleMarker(adv_data, data_len);
+
     APP_DBG_MSG("[%d] Found: %s (%02X:%02X:%02X:%02X:%02X:%02X) RSSI: %d dBm\n", 
                 device_count + 1,
                 device_name,
@@ -1089,6 +1091,13 @@ uint8_t DualRole_IsPeerConnected(void)
 DualRole_Context_t* DualRole_GetContext(void)
 {
     return &g_dual_role_ctx;
+}
+
+uint8_t DualRole_IsKnownModule(const uint8_t *addr)
+{
+    for (uint8_t i = 0; i < device_count && i < MAX_DEVICES; i++)
+        if (memcmp(device_list[i].addr, addr, 6) == 0) return device_list[i].is_module;
+    return 0;
 }
 
 void DualRole_CheckAdvertisingTimeout(void)

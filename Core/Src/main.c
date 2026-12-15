@@ -30,6 +30,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "module_config.h"
 #include <stdio.h>
 #include <math.h>
 #include "stm32wb07.h"
@@ -460,6 +461,7 @@ int main(void)
   {
     /* USER CODE END WHILE */
     MX_APPE_Process();
+    ModuleCfg_Process();   /* Simian: config save/reboot, phone PIN-pairing gate */
 
     /* USER CODE BEGIN 3 */
 #if (CFG_UART_CHAT_BRIDGE != 0)

@@ -171,7 +171,7 @@
  * Define IO Authentication
  */
 #define CFG_BONDING_MODE                    (1)
-#define CFG_FIXED_PIN                       (111111)
+#define CFG_FIXED_PIN                       (696969)  /* Simian: default only; real PIN is ModuleCfg_Pin() */
 
 /* UART chat bridge (USART1, PB14 = RX, PB15 = TX).
  * 1 = lines typed on USART1 are sent as chat to the linked far module and
@@ -190,17 +190,17 @@
 /**
  * Define IO capabilities
  */
-#define CFG_IO_CAPABILITY                   GAP_IO_CAP_DISPLAY_YES_NO
+#define CFG_IO_CAPABILITY                   GAP_IO_CAP_DISPLAY_ONLY   /* Simian: module shows nothing; phone types the saved PIN */
 
 /**
  * Define MITM modes
  */
-#define CFG_MITM_PROTECTION                 GAP_MITM_PROTECTION_NOT_REQUIRED
+#define CFG_MITM_PROTECTION                 GAP_MITM_PROTECTION_REQUIRED   /* Simian: PIN pairing */
 
 /**
  * Define Secure Connections Support
  */
-#define CFG_SC_SUPPORT                      GAP_SC_NOT_SUPPORTED
+#define CFG_SC_SUPPORT                      GAP_SC_OPTIONAL   /* Simian: LE Secure Connections when the phone supports it */
 
 /**
  * Define Keypress Notification Support
@@ -289,7 +289,7 @@
  * Maximum number of attributes that can be stored in the GATT database in addition to the attributes number already defined for the GATT and GAP services
  * (BLE_STACK_NUM_GATT_MANDATORY_ATTRIBUTES value on STM32_BLE middleware, ble_stack.h header file).
  */
-#define CFG_BLE_NUM_GATT_ATTRIBUTES                     (48)  /* Sensor(25) + Motor(3) + BConnection(7) + Chat(6) = 41 used; margin for future.
+#define CFG_BLE_NUM_GATT_ATTRIBUTES                     (54)  /* Sensor(25) + Motor(3) + BConnection(7) + Chat(6) + Simian Voice(6) = 47 used; margin for future.
                                                               * Was 30: too small -> Chat Server aci_gatt_srv_add_service failed with
                                                               * 0x87 BLE_STATUS_OUT_OF_MEMORY and chat service never existed in GATT DB. */
 

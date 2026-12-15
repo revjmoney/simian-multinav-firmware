@@ -29,6 +29,7 @@
 #include "gatt_client_app.h"
 #include "stm32_seq.h"
 #include "uart_chat_bridge.h"
+#include "module_config.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* Private typedef -----------------------------------------------------------*/
@@ -71,6 +72,7 @@ void CHAT_SERVER_Notification(CHAT_SERVER_NotificationEvt_t *p_Notification)
     case CHAT_SERVER_WRITE_CHAR_WRITE_NO_RESP_EVT:
       {
         /* Message received - check WHO sent it to prevent relay loops */
+        if(!ModuleSec_Allowed(p_Notification->ConnectionHandle)) break;   /* Simian: phone must pair with PIN */
         if(p_Notification->DataTransfered.Length <= CHAT_MESSAGE_MAX_SIZE)
         {
           memcpy(g_message_buffer, p_Notification->DataTransfered.p_Payload, p_Notification->DataTransfered.Length);

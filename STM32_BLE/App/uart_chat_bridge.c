@@ -10,6 +10,7 @@
   *                         <=50-byte UTF-8-safe chunks (one chat message each)
   *     //text              sends "/text" literally
   *     /help /status /scan /list /link N /drop /debug on|off
+  *     /info /name X /pin NNNNNN /security on|off   (Simian: saved, then reboot)
   *
   *  module -> PC (one line each, CRLF):
   *     RX> text            chat from the far module
@@ -33,6 +34,7 @@
 #include "chat_server.h"
 #include "dual_role_manager.h"
 #include "uart_chat_bridge.h"
+#include "module_config.h"
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -340,9 +342,22 @@ static void handle_cmd(char *l)
     if (!strcmp(arg, "on")) { s_debug = 1; } else if (!strcmp(arg, "off")) { s_debug = 0; }
     out_fmt("# debug %s", s_debug ? "on" : "off");
   }
+  else if (!strcmp(l, "/info"))                       { char b[80]; ModuleCfg_Describe(b, sizeof b); out_fmt("%s", b); }
+  else if (!strcmp(l, "/name") || !strcmp(l, "/pin") || !strcmp(l, "/security"))
+  {
+    ModCfg_Result_t r;
+    if (l[1] == 'n')      r = ModuleCfg_SetName((const uint8_t *)arg, (uint16_t)strlen(arg));
+    else if (l[1] == 'p') r = ModuleCfg_SetPin((const uint8_t *)arg, (uint16_t)strlen(arg));
+    else if (!strcmp(arg, "on") || !strcmp(arg, "off")) r = ModuleCfg_SetSecurity(arg[1] == 'n');
+    else r = MODCFG_BAD_ARG;
+    if (r == MODCFG_OK)        out_fmt("CFG OK saved, rebooting");
+    else if (r == MODCFG_BUSY) out_fmt("ERR busy saving");
+    else out_fmt("ERR bad value (name 1-16 chars, pin 6 digits, security on|off)");
+  }
   else if (!strcmp(l, "/help") || !strcmp(l, "/?"))
   {
     out_fmt("# /status  /scan  /list  /link N  /drop  /debug on|off  (//text sends /text)");
+    out_fmt("# /info  /name X  /pin NNNNNN  /security on|off");
   }
   else { out_fmt("ERR unknown command %s (try /help)", l); }
 }

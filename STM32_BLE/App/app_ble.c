@@ -42,6 +42,8 @@
 #include "chat_server.h"
 #include "chat_server_app.h"
 #include "gatt_client_app.h"
+#include "voice_server.h"
+#include "module_config.h"
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "dual_role_manager.h"
@@ -173,7 +175,11 @@ static const char a_GapDeviceName[] = {  'R', 'F', 'O', 'X', 'i', 'A', ' ', 'B',
 /**
  * Advertising Data
  */
-uint8_t a_AdvData[] =
+/* Simian: name is user-settable (module_config.c), so the payload is built at
+ * runtime by ModuleCfg_BuildAdvData(): flags + name + the 0xFFFF/MAC marker
+ * below. a_AdvData_len holds the real length. */
+static uint8_t a_AdvData_len;
+uint8_t a_AdvData[31] =
 {
   2, AD_TYPE_FLAGS, FLAG_BIT_LE_GENERAL_DISCOVERABLE_MODE|FLAG_BIT_BR_EDR_NOT_SUPPORTED,
   11, AD_TYPE_COMPLETE_LOCAL_NAME, 'R', 'F', 'O', 'X', 'i', 'A', ' ', 'B', 'L', 'E',  /* Complete name */
@@ -497,6 +503,7 @@ void BLE_Init(void)
   {
     APP_DBG_MSG("  Success: aci_gap_set_security_requirements command\n");
   }
+  ModuleCfg_OnBleReady();   /* Simian: GAP name from config, wipe stale bonds */
 
   /**
    * Initialize Filter Accept List
@@ -584,7 +591,7 @@ void BLE_STACK_ProcessRequest(void)
 void APP_BLE_Init(void)
 {
   /* USER CODE BEGIN APP_BLE_Init_1 */
-
+  ModuleCfg_Init();   /* Simian: load module name / PIN / security from flash */
   /* USER CODE END APP_BLE_Init_1 */
   UTIL_SEQ_RegTask(1U << CFG_TASK_BLE_STACK, UTIL_SEQ_RFU, BLEStack_Process);
   UTIL_SEQ_RegTask(1U << CFG_TASK_VTIMER, UTIL_SEQ_RFU, VTimer_Process);
@@ -616,6 +623,7 @@ void APP_BLE_Init(void)
   BCONNECTION_SERVER_APP_Init();  // Now enabled with increased GATT attributes
   CHAT_SERVER_Init();              // Chat service for phone-to-phone messaging
   CHAT_SERVER_APP_Init();          // Chat service application layer
+  VOICE_SERVER_Init();             // Simian: voice relay (registered last: no existing handle moves)
   // UART_RELAY_SERVICE_Init();      // TODO: Fix UART service compilation errors
   APP_DBG_MSG("End of Services and Characteristics creation\n");
   APP_DBG_MSG("\n");
@@ -682,6 +690,13 @@ void BLEEVT_App_Notification(const hci_pckt *hci_pckt)
 
   switch (p_event_pckt->evt) /* evt field is at same offset in hci_event_pckt and hci_event_ext_pckt */
   {
+  case HCI_ENCRYPTION_CHANGE_EVT_CODE:
+    {
+      hci_encryption_change_event_rp0 *p_enc = (hci_encryption_change_event_rp0 *)p_event_pckt->data;
+      ModuleSec_OnEncryptionChange(p_enc->Connection_Handle, p_enc->Status, p_enc->Encryption_Enabled);
+    }
+    break;
+
   case HCI_DISCONNECTION_COMPLETE_EVT_CODE:
     {
       hci_disconnection_complete_event_rp0 *p_disconnection_complete_event;
@@ -1072,7 +1087,9 @@ void BLEEVT_App_Notification(const hci_pckt *hci_pckt)
         {
           APP_DBG_MSG(">>== ACI_GAP_PASSKEY_REQ_VSEVT_CODE\n");
 
-          ret = aci_gap_passkey_resp(bleAppContext.BleApplicationContext_legacy.connectionHandle, CFG_FIXED_PIN);
+          /* Simian: answer on the connection that asked, with the saved PIN */
+          ret = aci_gap_passkey_resp(((aci_gap_passkey_req_event_rp0 *)p_blecore_evt->data)->Connection_Handle,
+                                     ModuleCfg_Pin());
           if (ret != BLE_STATUS_SUCCESS)
           {
             APP_DBG_MSG("==>> aci_gap_passkey_resp : Fail, reason: 0x%02X\n", ret);
@@ -1133,6 +1150,7 @@ void BLEEVT_App_Notification(const hci_pckt *hci_pckt)
           APP_DBG_MSG("\n");
 
           /* USER CODE BEGIN ACI_GAP_PAIRING_COMPLETE_VSEVT_CODE*/
+          ModuleSec_OnPairingComplete(p_pairing_complete->Connection_Handle, p_pairing_complete->Status);
 
           /* USER CODE END ACI_GAP_PAIRING_COMPLETE_VSEVT_CODE*/
         }
@@ -1197,7 +1215,7 @@ void BLEEVT_App_Notification(const hci_pckt *hci_pckt)
             APP_DBG_MSG("     - Device Name: '%s'\n", device_name);
             
             /* Check if it's a peer module (contains "RFOXiA") */
-            if (strstr(device_name, "RFOXiA") != NULL)
+            if (strstr(device_name, "RFOXiA") != NULL || DualRole_IsKnownModule(g_pending_classify_addr))
             {
               /* It's a peer module - reclassify! */
               APP_DBG_MSG("     - ✅ RECLASSIFIED AS PEER (device name contains 'RFOXiA')\n");
@@ -1396,7 +1414,7 @@ static void connection_complete_event(uint8_t Status,
       {
         if (memcmp(Peer_Address, device_list[i].addr, 6) == 0)
         {
-          if (strstr(device_list[i].name, "RFOXiA") != NULL)
+          if (device_list[i].is_module || strstr(device_list[i].name, "RFOXiA") != NULL)
           {
             is_peer_connection = 1;
             APP_DBG_MSG("     - Type: PEER (RFOXiA module from scan list: %s)\n", device_list[i].name);
@@ -1737,17 +1755,12 @@ void APP_BLE_Procedure_Gap_Peripheral(ProcGapPeripheralId_t ProcGapPeripheralId)
       }
 
       /* Patch bd_address into manufacturer specific data bytes [19..24] before advertising */
-      a_AdvData[19] = bd_address[0];
-      a_AdvData[20] = bd_address[1];
-      a_AdvData[21] = bd_address[2];
-      a_AdvData[22] = bd_address[3];
-      a_AdvData[23] = bd_address[4];
-      a_AdvData[24] = bd_address[5];
+      a_AdvData_len = ModuleCfg_BuildAdvData(a_AdvData, bd_address);   /* Simian: name + MAC marker */
       APP_DBG_MSG("==>> BD address in advert: %02X:%02X:%02X:%02X:%02X:%02X\n",
                   bd_address[5], bd_address[4], bd_address[3],
                   bd_address[2], bd_address[1], bd_address[0]);
 
-      status = aci_gap_set_advertising_data(0, ADV_COMPLETE_DATA, sizeof(a_AdvData), (uint8_t*) a_AdvData);
+      status = aci_gap_set_advertising_data(0, ADV_COMPLETE_DATA, a_AdvData_len, (uint8_t*) a_AdvData);
       if (status != BLE_STATUS_SUCCESS)
       {
         APP_DBG_MSG("==>> aci_gap_set_advertising_data Failed, result: 0x%02X\n", status);
@@ -1809,7 +1822,7 @@ void APP_BLE_Procedure_Gap_Peripheral(ProcGapPeripheralId_t ProcGapPeripheralId)
            * name, so the name AD element has to be present on this set too.
            * a_AdvData already has bd_address patched in above. */
           peer_status = aci_gap_set_advertising_data(PEER_ADV_HANDLE, ADV_COMPLETE_DATA,
-                                                    sizeof(a_AdvData), (uint8_t*) a_AdvData);
+                                                    a_AdvData_len, (uint8_t*) a_AdvData);
           if (peer_status != BLE_STATUS_SUCCESS)
           {
             APP_DBG_MSG("==>> PEER Coded adv DATA failed: 0x%02X\n", peer_status);

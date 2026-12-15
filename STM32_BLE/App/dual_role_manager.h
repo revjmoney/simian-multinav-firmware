@@ -37,6 +37,7 @@ typedef struct {
     char name[32];
     uint8_t name_len;
     int8_t rssi;
+    uint8_t is_module;   /* Simian: advert carries the RFOXiA 0xFFFF/MAC marker */
 } DeviceInfo_t;
 
 /* External device list variables (defined in dual_role_manager.c) */
@@ -138,6 +139,7 @@ uint16_t DualRole_GetPhoneHandle(void);
 uint16_t DualRole_GetPeerHandle(void);
 uint8_t DualRole_IsPeerConnected(void);
 DualRole_Context_t* DualRole_GetContext(void);
+uint8_t DualRole_IsKnownModule(const uint8_t *addr);   /* Simian: scanned with module marker */
 
 /* Timeout management */
 void DualRole_CheckAdvertisingTimeout(void);

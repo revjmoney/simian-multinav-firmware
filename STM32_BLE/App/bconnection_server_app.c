@@ -28,6 +28,9 @@
 #include "sensor_server_app.h"  /* For SENSOR_SERVER_APP_Handle_ViewChange() */
 #include "stm32_seq.h"
 #include "dual_role_manager.h"
+#include "module_config.h"
+#include <stdio.h>
+static void BCONNECTION_SERVER_APP_ConfigCmd(const uint8_t *p, uint16_t len, uint16_t conn);
 
 /* External functions --------------------------------------------------------*/
 extern void BLE_Init(void);  /* For clean BLE stack restart */
@@ -146,7 +149,14 @@ void BCONNECTION_SERVER_Notification(BCONNECTION_SERVER_NotificationEvt_t *p_Not
 		
 		//index to select
     	//read char send
+    	if (!ModuleSec_Allowed(p_Notification->ConnectionHandle)) break;   /* Simian */
     	uint8_t cmd=p_Notification->DataTransfered.p_Payload[0];
+    	if (cmd >= MODCFG_CMD_SET_NAME && cmd <= MODCFG_CMD_INFO) {   /* Simian config */
+    		BCONNECTION_SERVER_APP_ConfigCmd(p_Notification->DataTransfered.p_Payload,
+    		                                 p_Notification->DataTransfered.Length,
+    		                                 p_Notification->ConnectionHandle);
+    		break;
+    	}
     	APP_DBG_MSG(">>>>>>>>>>> cmd : 0x%x <<<<<<<<<<<<<\n",cmd);
     	switch (cmd) {
     	case 0:
@@ -790,3 +800,27 @@ __USED void BCONNECTION_SERVER_Blist_char_SendNotification(void) /* Property Not
 /* USER CODE BEGIN FD_LOCAL_FUNCTIONS*/
 
 /* USER CODE END FD_LOCAL_FUNCTIONS*/
+
+/* Simian MultiNav+: module name / PIN / security commands (see module_config.h).
+ * Reply goes back on B_STATE as ASCII starting with "CFG" so it can't be
+ * mistaken for a 1-byte state value. */
+static void BCONNECTION_SERVER_APP_ConfigCmd(const uint8_t *p, uint16_t len, uint16_t conn)
+{
+  char out[64];
+  ModCfg_Result_t r = MODCFG_OK;
+  switch (p[0]) {
+    case MODCFG_CMD_SET_NAME: r = ModuleCfg_SetName(p + 1, len - 1); break;
+    case MODCFG_CMD_SET_PIN:  r = ModuleCfg_SetPin(p + 1, len - 1); break;
+    case MODCFG_CMD_SECURITY: r = (len >= 2) ? ModuleCfg_SetSecurity(p[1] == '1') : MODCFG_BAD_ARG; break;
+    default: break;
+  }
+  int n;
+  if (r == MODCFG_BAD_ARG)   n = snprintf(out, sizeof out, "CFG ERR bad value");
+  else if (r == MODCFG_BUSY) n = snprintf(out, sizeof out, "CFG ERR busy saving");
+  else if (p[0] == MODCFG_CMD_INFO) n = ModuleCfg_Describe(out, sizeof out);
+  else                       n = snprintf(out, sizeof out, "CFG OK saved, rebooting");
+  if (n < 0) return;
+  if (n >= (int)sizeof out) n = sizeof out - 1;
+  BCONNECTION_SERVER_Data_t d = { .p_Payload = (uint8_t *)out, .Length = (uint8_t)n };
+  BCONNECTION_SERVER_NotifyValue(BCONNECTION_SERVER_BLIST_STATE_CHAR, &d, conn);
+}
