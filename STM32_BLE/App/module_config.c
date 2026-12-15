@@ -184,6 +184,13 @@ static uint16_t phone_handle(void)
   return (c && c->phone_connected) ? c->phone_conn_handle : 0xFFFF;
 }
 
+/* Debug record, read over SWD (symbol g_simian_dbg). */
+volatile struct {
+  uint8_t  enc_cnt, enc_status, enc_enabled, lvl_ret, mode, level;
+  uint8_t  pair_cnt, pair_status, secreq_ret, secreq_cnt;
+  uint16_t enc_conn, phone_at_enc;
+} g_simian_dbg;
+
 void ModuleSec_OnPhoneConnected(uint16_t conn)
 {
   s_phone = conn; s_phone_t0 = HAL_GetTick();
@@ -197,17 +204,22 @@ void ModuleSec_OnDisconnected(uint16_t conn)
 
 void ModuleSec_OnEncryptionChange(uint16_t conn, uint8_t status, uint8_t enabled)
 {
+  g_simian_dbg.enc_cnt++; g_simian_dbg.enc_status = status; g_simian_dbg.enc_enabled = enabled;
+  g_simian_dbg.enc_conn = conn; g_simian_dbg.phone_at_enc = s_phone;
   if (conn != s_phone && phone_handle() == conn) ModuleSec_OnPhoneConnected(conn);   /* bonded phone re-encrypts fast */
   if (conn != s_phone) return;
   if (status == 0 && enabled) {
     uint8_t mode = 0, level = 0;
-    if (aci_gap_get_security_level(conn, &mode, &level) == BLE_STATUS_SUCCESS && level >= 3) s_authed = 1;
+    tBleStatus lr = aci_gap_get_security_level(conn, &mode, &level);
+    g_simian_dbg.lvl_ret = lr; g_simian_dbg.mode = mode; g_simian_dbg.level = level;
+    if (lr == BLE_STATUS_SUCCESS && level >= 3) s_authed = 1;
     else if (s_cfg.security) s_kick = 1;           /* encrypted but not with the PIN */
   }
 }
 
 void ModuleSec_OnPairingComplete(uint16_t conn, uint8_t status)
 {
+  g_simian_dbg.pair_cnt++; g_simian_dbg.pair_status = status;
   if (conn == s_phone && status != 0 && s_cfg.security) s_kick = 1;
 }
 
@@ -233,7 +245,8 @@ void ModuleCfg_Process(void)
   if (s_cfg.security && s_phone != 0xFFFF && !s_authed) {
     if (!s_sec_requested && now - s_phone_t0 > SEC_REQ_DELAY) {
       s_sec_requested = 1;
-      aci_gap_set_security(s_phone, GAP_SECURITY_LEVEL_3, 0);   /* sends Security Request */
+      g_simian_dbg.secreq_ret = aci_gap_set_security(s_phone, GAP_SECURITY_LEVEL_3, 0);   /* sends Security Request */
+      g_simian_dbg.secreq_cnt++;
     }
     if (s_kick || now - s_phone_t0 > SEC_PAIR_TIMEOUT) {
       APP_DBG_MSG("Simian: phone 0x%04X not paired with PIN, disconnecting\n", s_phone);
