@@ -12,6 +12,10 @@ bridge), scripts and docs.
 
 You may use, change and share it for any **noncommercial** purpose.
 
+## Credit required
+
+Anyone who passes on this software, or anything built from it, must credit **Rev. J. Money / JMSCNC** (https://jmscnc.com) in the product, app, firmware or documentation. This is a `Required Notice` under the license, so it travels with every copy.
+
 ## Commercial use needs permission
 
 Selling it, bundling it with a product, or any other commercial use, by anyone (including

@@ -73,3 +73,5 @@ The **licensor** is the individual or entity offering these terms, and the **sof
 **Use** means anything you do with the software requiring one of your licenses.
 
 Required Notice: Copyright (c) 2026 Rev. J. Money / JMSCNC (https://jmscnc.com)
+
+Required Notice: Credit Rev. J. Money / JMSCNC (https://jmscnc.com) in any product, app, firmware or documentation that includes or is built from this software.
