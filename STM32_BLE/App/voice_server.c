@@ -1,3 +1,6 @@
+/* Simian MultiNav+ addition. Copyright (c) 2026 Rev. J. Money / JMSCNC.
+ * Licensed under the PolyForm Noncommercial License 1.0.0 (LICENSE-SIMIAN.md).
+ * Commercial use requires a separate license from Rev. J. Money / JMSCNC. */
 /**
   ******************************************************************************
   * @file    voice_server.c
