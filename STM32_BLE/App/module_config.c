@@ -223,6 +223,25 @@ void ModuleSec_OnPairingComplete(uint16_t conn, uint8_t status)
 
 uint8_t ModuleSec_PhoneAuthed(void) { return s_authed; }
 
+/* App-level unlock: the page sends the 6-digit code after connecting.
+ * Web Bluetooth on Windows never answers a Security Request, so OS pairing
+ * can't be relied on. A wrong code drops the link at once. */
+uint8_t ModuleSec_Unlock(uint16_t conn, const uint8_t *digits, uint16_t len)
+{
+  uint32_t v = 0;
+  if (len != 6) goto bad;
+  for (uint16_t i = 0; i < 6; i++) {
+    if (digits[i] < '0' || digits[i] > '9') goto bad;
+    v = v * 10 + (digits[i] - '0');
+  }
+  if (v != s_cfg.pin) goto bad;
+  if (conn == s_phone) s_authed = 1;
+  return 1;
+bad:
+  if (conn == s_phone) s_kick = 1;
+  return 0;
+}
+
 uint8_t ModuleSec_Allowed(uint16_t conn)
 {
   if (!s_cfg.security) return 1;
@@ -250,13 +269,8 @@ void ModuleCfg_Process(void)
   }
 
   if (s_cfg.security && s_phone != 0xFFFF && !s_authed) {
-    if (!s_sec_requested && now - s_phone_t0 > SEC_REQ_DELAY) {
-      s_sec_requested = 1;
-      g_simian_dbg.secreq_ret = aci_gap_set_security(s_phone, GAP_SECURITY_LEVEL_3, 0);   /* sends Security Request */
-      g_simian_dbg.secreq_cnt++;
-    }
     if (s_kick || now - s_phone_t0 > SEC_PAIR_TIMEOUT) {
-      APP_DBG_MSG("Simian: phone 0x%04X not paired with PIN, disconnecting\n", s_phone);
+      APP_DBG_MSG("Simian: phone 0x%04X did not unlock with the code, disconnecting\n", s_phone);
       aci_gap_terminate(s_phone, 0x05);            /* authentication failure */
       s_phone_t0 = now; s_kick = 0;                /* don't spam terminate */
     }

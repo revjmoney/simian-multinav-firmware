@@ -38,6 +38,7 @@
 #define MODCFG_CMD_SET_PIN    0xC2
 #define MODCFG_CMD_SECURITY   0xC3
 #define MODCFG_CMD_INFO       0xC4
+#define MODCFG_CMD_UNLOCK     0xC5   /* + 6 ASCII digits: unlock this link with the code */
 
 typedef enum { MODCFG_OK = 0, MODCFG_BAD_ARG, MODCFG_BUSY } ModCfg_Result_t;
 
@@ -69,5 +70,6 @@ void        ModuleSec_OnEncryptionChange(uint16_t conn, uint8_t status, uint8_t 
 void        ModuleSec_OnPairingComplete(uint16_t conn, uint8_t status);
 uint8_t     ModuleSec_Allowed(uint16_t conn);      /* may this connection write to us? */
 uint8_t     ModuleSec_PhoneAuthed(void);
+uint8_t     ModuleSec_Unlock(uint16_t conn, const uint8_t *digits, uint16_t len);  /* 1 = ok */
 
 #endif /* MODULE_CONFIG_H */

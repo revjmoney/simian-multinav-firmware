@@ -149,9 +149,10 @@ void BCONNECTION_SERVER_Notification(BCONNECTION_SERVER_NotificationEvt_t *p_Not
 		
 		//index to select
     	//read char send
-    	if (!ModuleSec_Allowed(p_Notification->ConnectionHandle)) break;   /* Simian */
     	uint8_t cmd=p_Notification->DataTransfered.p_Payload[0];
-    	if (cmd >= MODCFG_CMD_SET_NAME && cmd <= MODCFG_CMD_INFO) {   /* Simian config */
+    	/* Simian: unlock is the one command allowed before the link is unlocked */
+    	if (cmd != MODCFG_CMD_UNLOCK && !ModuleSec_Allowed(p_Notification->ConnectionHandle)) break;
+    	if (cmd >= MODCFG_CMD_SET_NAME && cmd <= MODCFG_CMD_UNLOCK) {   /* Simian config */
     		BCONNECTION_SERVER_APP_ConfigCmd(p_Notification->DataTransfered.p_Payload,
     		                                 p_Notification->DataTransfered.Length,
     		                                 p_Notification->ConnectionHandle);
@@ -815,7 +816,9 @@ static void BCONNECTION_SERVER_APP_ConfigCmd(const uint8_t *p, uint16_t len, uin
     default: break;
   }
   int n;
-  if (r == MODCFG_BAD_ARG)   n = snprintf(out, sizeof out, "CFG ERR bad value");
+  if (p[0] == MODCFG_CMD_UNLOCK)
+    n = snprintf(out, sizeof out, ModuleSec_Unlock(conn, p + 1, len - 1) ? "CFG unlock=ok" : "CFG unlock=bad");
+  else if (r == MODCFG_BAD_ARG)   n = snprintf(out, sizeof out, "CFG ERR bad value");
   else if (r == MODCFG_BUSY) n = snprintf(out, sizeof out, "CFG ERR busy saving");
   else if (p[0] == MODCFG_CMD_INFO) n = ModuleCfg_Describe(out, sizeof out);
   else                       n = snprintf(out, sizeof out, "CFG OK saved, rebooting");
