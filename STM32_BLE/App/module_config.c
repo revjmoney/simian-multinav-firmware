@@ -38,7 +38,7 @@ typedef struct {
   uint8_t  security;
   uint8_t  name_len;
   uint8_t  bonds_ok;          /* 0 = wipe bonds at next boot */
-  uint8_t  uart_off;          /* 0 = UART chat bridge on CON4 (default), 1 = UART left as stock debug output */
+  uint8_t  uart_off;          /* bit0: 1 = UART bridge off (stock debug output). bit1: 1 = status LED off. 0 = both on (default) */
   char     name[20];
   uint32_t crc;
 } ModCfg_t;                   /* 36 bytes = 9 words */
@@ -93,7 +93,8 @@ const char *ModuleCfg_Name(void)     { return s_cfg.name; }
 uint8_t     ModuleCfg_NameLen(void)  { return s_cfg.name_len; }
 uint32_t    ModuleCfg_Pin(void)      { return s_cfg.pin; }
 uint8_t     ModuleCfg_SecurityOn(void) { return s_cfg.security; }
-uint8_t     ModuleCfg_BridgeOn(void)   { return s_cfg.uart_off == 0; }
+uint8_t     ModuleCfg_BridgeOn(void)   { return (s_cfg.uart_off & 1u) == 0; }
+uint8_t     ModuleCfg_LedOn(void)      { return (s_cfg.uart_off & 2u) == 0; }
 
 static void save(uint8_t reboot)
 {
@@ -142,17 +143,26 @@ ModCfg_Result_t ModuleCfg_SetSecurity(uint8_t on)
 ModCfg_Result_t ModuleCfg_SetBridge(uint8_t on)
 {
   if (s_sv != SV_IDLE) return MODCFG_BUSY;
-  s_cfg.uart_off = on ? 0 : 1;
+  s_cfg.uart_off = (uint8_t)((s_cfg.uart_off & ~1u) | (on ? 0u : 1u));
   save(1);                                         /* UART is set up at boot */
+  return MODCFG_OK;
+}
+
+ModCfg_Result_t ModuleCfg_SetLed(uint8_t on)
+{
+  if (s_sv != SV_IDLE) return MODCFG_BUSY;
+  s_cfg.uart_off = (uint8_t)((s_cfg.uart_off & ~2u) | (on ? 0u : 2u));
+  save(0);                                         /* takes effect at once, no reboot */
   return MODCFG_OK;
 }
 
 int ModuleCfg_Describe(char *out, int n)
 {
-  return snprintf(out, n, "CFG name=%s sec=%s pin=%s paired=%s bridge=%s",
+  return snprintf(out, n, "CFG name=%s sec=%s pin=%s paired=%s bridge=%s led=%s",
                   s_cfg.name, s_cfg.security ? "on" : "off",
                   s_cfg.pin == MODCFG_DEFAULT_PIN ? "default" : "custom",
-                  s_authed ? "yes" : "no", s_cfg.uart_off ? "off" : "on");
+                  s_authed ? "yes" : "no", ModuleCfg_BridgeOn() ? "on" : "off",
+                  ModuleCfg_LedOn() ? "on" : "off");
 }
 
 uint8_t ModuleCfg_BuildAdvData(uint8_t *o, const uint8_t *bd)

@@ -357,12 +357,13 @@ static void handle_cmd(char *l)
     out_fmt("# debug %s", s_debug ? "on" : "off");
   }
   else if (!strcmp(l, "/info"))                       { char b[80]; ModuleCfg_Describe(b, sizeof b); out_fmt("%s", b); }
-  else if (!strcmp(l, "/name") || !strcmp(l, "/pin") || !strcmp(l, "/security") || !strcmp(l, "/bridge"))
+  else if (!strcmp(l, "/name") || !strcmp(l, "/pin") || !strcmp(l, "/security") || !strcmp(l, "/bridge") || !strcmp(l, "/led"))
   {
     ModCfg_Result_t r;
     if (l[1] == 'n')      r = ModuleCfg_SetName((const uint8_t *)arg, (uint16_t)strlen(arg));
     else if (l[1] == 'p') r = ModuleCfg_SetPin((const uint8_t *)arg, (uint16_t)strlen(arg));
     else if ((!strcmp(arg, "on") || !strcmp(arg, "off")) && l[1] == 'b') r = ModuleCfg_SetBridge(arg[1] == 'n');
+    else if ((!strcmp(arg, "on") || !strcmp(arg, "off")) && l[1] == 'l') r = ModuleCfg_SetLed(arg[1] == 'n');
     else if (!strcmp(arg, "on") || !strcmp(arg, "off")) r = ModuleCfg_SetSecurity(arg[1] == 'n');
     else r = MODCFG_BAD_ARG;
     if (r == MODCFG_OK)        out_fmt("CFG OK saved, rebooting");

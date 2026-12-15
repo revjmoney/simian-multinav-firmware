@@ -9,6 +9,7 @@
 #include "i2c.h"
 #include "dual_role_manager.h"
 #include "module_config.h"
+#include "status_led.h"
 #include <string.h>
 #include <stdio.h>
 
@@ -146,6 +147,7 @@ uint8_t Oled_Present(void) { return s_addr != 0; }
 
 void Oled_OnChat(const uint8_t *data, uint16_t len, uint8_t from_far)
 {
+  Led_Activity();                                       /* blink the status LED on any chat */
   if (!s_addr || data == NULL) return;
   if (from_far) s_rx++; else s_tx++;
   if (len >= 2 && data[0] == '@') return;                 /* telemetry/control packets: count only */

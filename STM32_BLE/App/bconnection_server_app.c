@@ -152,7 +152,7 @@ void BCONNECTION_SERVER_Notification(BCONNECTION_SERVER_NotificationEvt_t *p_Not
     	uint8_t cmd=p_Notification->DataTransfered.p_Payload[0];
     	/* Simian: unlock is the one command allowed before the link is unlocked */
     	if (cmd != MODCFG_CMD_UNLOCK && !ModuleSec_Allowed(p_Notification->ConnectionHandle)) break;
-    	if (cmd >= MODCFG_CMD_SET_NAME && cmd <= MODCFG_CMD_BRIDGE) {   /* Simian config */
+    	if (cmd >= MODCFG_CMD_SET_NAME && cmd <= MODCFG_CMD_LED) {   /* Simian config */
     		BCONNECTION_SERVER_APP_ConfigCmd(p_Notification->DataTransfered.p_Payload,
     		                                 p_Notification->DataTransfered.Length,
     		                                 p_Notification->ConnectionHandle);
@@ -814,6 +814,7 @@ static void BCONNECTION_SERVER_APP_ConfigCmd(const uint8_t *p, uint16_t len, uin
     case MODCFG_CMD_SET_PIN:  r = ModuleCfg_SetPin(p + 1, len - 1); break;
     case MODCFG_CMD_SECURITY: r = (len >= 2) ? ModuleCfg_SetSecurity(p[1] == '1') : MODCFG_BAD_ARG; break;
     case MODCFG_CMD_BRIDGE:   r = (len >= 2) ? ModuleCfg_SetBridge(p[1] == '1') : MODCFG_BAD_ARG; break;
+    case MODCFG_CMD_LED:      r = (len >= 2) ? ModuleCfg_SetLed(p[1] == '1') : MODCFG_BAD_ARG; break;
     default: break;
   }
   int n;

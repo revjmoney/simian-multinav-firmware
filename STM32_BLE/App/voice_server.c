@@ -23,6 +23,7 @@
 #include "voice_server.h"
 #include "dual_role_manager.h"
 #include "module_config.h"
+#include "status_led.h"
 
 #define CHAR_VALUE_OFFSET   1
 #define CHAR_CCCD_OFFSET    2
@@ -84,6 +85,7 @@ static void voice_relay(uint16_t from, const uint8_t *data, uint16_t len)
   if (ctx == NULL || len == 0 || len > VOICE_MAX_PACKET) { s_stats.dropped++; return; }
 
   if (!ModuleSec_Allowed(from)) { s_stats.dropped++; return; }   /* phone must pair with PIN */
+  Led_Activity();                                              /* Simian: blink while voice flows */
 
   if (from == ctx->phone_conn_handle) {
     s_stats.from_phone++;

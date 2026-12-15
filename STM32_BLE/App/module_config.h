@@ -43,6 +43,7 @@
 #define MODCFG_CMD_INFO       0xC4
 #define MODCFG_CMD_UNLOCK     0xC5   /* + 6 ASCII digits: unlock this link with the code */
 #define MODCFG_CMD_BRIDGE     0xC6   /* + '1' bridge on / '0' off (UART back to stock debug); saved, reboot */
+#define MODCFG_CMD_LED        0xC7   /* + '1' status LED on / '0' off; saved, no reboot */
 
 typedef enum { MODCFG_OK = 0, MODCFG_BAD_ARG, MODCFG_BUSY } ModCfg_Result_t;
 
@@ -53,6 +54,8 @@ uint32_t    ModuleCfg_Pin(void);
 uint8_t     ModuleCfg_SecurityOn(void);
 uint8_t     ModuleCfg_BridgeOn(void);             /* UART chat bridge on CON4 enabled? */
 ModCfg_Result_t ModuleCfg_SetBridge(uint8_t on);
+uint8_t     ModuleCfg_LedOn(void);                /* breathing status LED on PB8 (CON3 EXTI8) enabled? */
+ModCfg_Result_t ModuleCfg_SetLed(uint8_t on);
 
 ModCfg_Result_t ModuleCfg_SetName(const uint8_t *name, uint16_t len);
 ModCfg_Result_t ModuleCfg_SetPin(const uint8_t *digits, uint16_t len);

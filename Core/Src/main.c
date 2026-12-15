@@ -56,6 +56,7 @@
 #include "dual_role_manager.h"
 #include "uart_chat_bridge.h"
 #include "oled_status.h"
+#include "status_led.h"
 #include "ble.h"
 #include "gap_profile.h"
 #include "sensor_server_app.h"  /* For sensor availability tracking */
@@ -443,6 +444,7 @@ int main(void)
   
   printf("=== END IMU INITIALIZATION ===\r\n\r\n");
   Oled_Init();   /* Simian: optional SSD1306 on CON3 */
+  Led_Init();    /* Simian: breathing status LED on PB8 */
   /* ===== END IMU INITIALIZATION ===== */
   
   /* ===== START AUTONOMOUS DMA SCHEDULER - DISABLED ===== */
@@ -466,6 +468,7 @@ int main(void)
     MX_APPE_Process();
     ModuleCfg_Process();   /* Simian: config save/reboot, phone PIN-pairing gate */
     Oled_Process();        /* Simian: status screen, one page per pass */
+    Led_Process();         /* Simian: LED breath / traffic blink */
 
     /* USER CODE BEGIN 3 */
 #if (CFG_UART_CHAT_BRIDGE != 0)
