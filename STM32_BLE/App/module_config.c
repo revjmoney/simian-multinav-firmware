@@ -52,6 +52,8 @@ static ModCfg_t s_sv_img;
 static uint16_t s_phone = 0xFFFF;
 static uint32_t s_phone_t0;
 static uint8_t  s_authed, s_sec_requested, s_kick;
+static uint8_t  s_enc_check;          /* tries left to read the security level after encryption */
+static uint32_t s_enc_t;
 
 static uint32_t cfg_crc(const ModCfg_t *c)
 {
@@ -194,7 +196,7 @@ volatile struct {
 void ModuleSec_OnPhoneConnected(uint16_t conn)
 {
   s_phone = conn; s_phone_t0 = HAL_GetTick();
-  s_authed = 0; s_sec_requested = 0; s_kick = 0;
+  s_authed = 0; s_sec_requested = 0; s_kick = 0; s_enc_check = 0;
 }
 
 void ModuleSec_OnDisconnected(uint16_t conn)
@@ -208,13 +210,9 @@ void ModuleSec_OnEncryptionChange(uint16_t conn, uint8_t status, uint8_t enabled
   g_simian_dbg.enc_conn = conn; g_simian_dbg.phone_at_enc = s_phone;
   if (conn != s_phone && phone_handle() == conn) ModuleSec_OnPhoneConnected(conn);   /* bonded phone re-encrypts fast */
   if (conn != s_phone) return;
-  if (status == 0 && enabled) {
-    uint8_t mode = 0, level = 0;
-    tBleStatus lr = aci_gap_get_security_level(conn, &mode, &level);
-    g_simian_dbg.lvl_ret = lr; g_simian_dbg.mode = mode; g_simian_dbg.level = level;
-    if (lr == BLE_STATUS_SUCCESS && level >= 3) s_authed = 1;
-    else if (s_cfg.security) s_kick = 1;           /* encrypted but not with the PIN */
-  }
+  /* The stack updates the link's security level only after this event, so
+   * the level is checked from the main loop (ModuleCfg_Process). */
+  if (status == 0 && enabled) { s_enc_check = 10; s_enc_t = HAL_GetTick(); }
 }
 
 void ModuleSec_OnPairingComplete(uint16_t conn, uint8_t status)
@@ -241,6 +239,15 @@ void ModuleCfg_Process(void)
   /* track the phone handle (the dual-role manager may reclassify a link) */
   uint16_t ph = phone_handle();
   if (ph != s_phone) { if (ph != 0xFFFF) ModuleSec_OnPhoneConnected(ph); else s_phone = 0xFFFF; }
+
+  if (s_enc_check && s_phone != 0xFFFF && now - s_enc_t >= 200) {
+    uint8_t mode = 0, level = 0;
+    tBleStatus lr = aci_gap_get_security_level(s_phone, &mode, &level);
+    g_simian_dbg.lvl_ret = lr; g_simian_dbg.mode = mode; g_simian_dbg.level = level;
+    s_enc_t = now;
+    if (lr == BLE_STATUS_SUCCESS && level >= 3) { s_authed = 1; s_enc_check = 0; }
+    else if (--s_enc_check == 0 && s_cfg.security) s_kick = 1;   /* encrypted, but not with the PIN */
+  }
 
   if (s_cfg.security && s_phone != 0xFFFF && !s_authed) {
     if (!s_sec_requested && now - s_phone_t0 > SEC_REQ_DELAY) {
