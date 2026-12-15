@@ -14,10 +14,12 @@
   *     //text              sends "/text" literally
   *     /help /status /scan /list /link N /drop /debug on|off
   *     /info /name X /pin NNNNNN /security on|off /bridge on|off   (Simian: saved, then reboot)
+  *     /v <base64>         one voice packet (<=244 bytes) for the far module's voice channel, no reply
   *
   *  module -> PC (one line each, CRLF):
   *     RX> text            chat from the far module
   *     PH> text            chat typed on THIS module's own phone/PC link
+  *     VO> base64          voice packet from the far module (when no Bluetooth phone is listening)
   *     TX> text            echo of a line accepted for sending
   *     OK sent <n> bytes in <m> msg
   *     ERR <reason>
@@ -38,6 +40,8 @@
 #include "dual_role_manager.h"
 #include "uart_chat_bridge.h"
 #include "module_config.h"
+#include "voice_server.h"
+#include "status_led.h"
 #include "usart.h"
 #include <string.h>
 #include <stdio.h>
@@ -46,8 +50,8 @@
 
 #if (CFG_UART_CHAT_BRIDGE != 0)
 
-#define BR_RX_RING           512u
-#define BR_LINE_MAX          240u
+#define BR_RX_RING           1024u   /* voice lines arrive ~17 a second */
+#define BR_LINE_MAX          360u    /* "/v " + base64 of a 244-byte voice packet = 331 */
 #define BR_CHUNK             CHAT_MESSAGE_MAX_SIZE
 #define BR_SEND_TIMEOUT_MS   2000u
 #define BR_ADV_RESTORE_MS    10000u
@@ -199,6 +203,67 @@ void UartBridge_OnPhoneChat(const uint8_t *data, uint16_t len)
   out_line("PH> ", data, len);
 }
 
+/* ---------------------------------------------------------------- voice (Simian) */
+static const char B64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+void UartBridge_OnPeerVoice(const uint8_t *data, uint16_t len)
+{
+  if (!ModuleCfg_BridgeOn() || len == 0u) return;
+  line_start();
+  raw_puts("VO> ");
+  for (uint16_t i = 0; i < len; i += 3u)
+  {
+    uint32_t v = (uint32_t)data[i] << 16;
+    uint8_t  n = (uint8_t)((len - i) >= 3u ? 3u : (len - i));
+    if (n > 1u) v |= (uint32_t)data[i + 1u] << 8;
+    if (n > 2u) v |= data[i + 2u];
+    raw_putc((uint8_t)B64[(v >> 18) & 63u]);
+    raw_putc((uint8_t)B64[(v >> 12) & 63u]);
+    raw_putc(n > 1u ? (uint8_t)B64[(v >> 6) & 63u] : (uint8_t)'=');
+    raw_putc(n > 2u ? (uint8_t)B64[v & 63u] : (uint8_t)'=');
+  }
+  raw_puts("\r\n");
+}
+
+static int b64val(char c)
+{
+  if (c >= 'A' && c <= 'Z') return c - 'A';
+  if (c >= 'a' && c <= 'z') return c - 'a' + 26;
+  if (c >= '0' && c <= '9') return c - '0' + 52;
+  if (c == '+') return 62;
+  if (c == '/') return 63;
+  return -1;
+}
+
+/* "/v <base64>": one voice packet straight to the far module's voice write
+ * characteristic, exactly like a phone writing ABD1. No reply line: at ~17
+ * packets a second a reply would only add load. Late packets are dropped. */
+static void cmd_voice(const char *s)
+{
+  uint8_t  pkt[VOICE_MAX_PACKET];
+  uint16_t n = 0;
+  uint32_t acc = 0;
+  uint8_t  bits = 0;
+  for (; *s && *s != '='; s++)
+  {
+    int v = b64val(*s);
+    if (v < 0) return;                        /* garbled line: drop it */
+    acc = (acc << 6) | (uint32_t)v;
+    bits = (uint8_t)(bits + 6u);
+    if (bits >= 8u)
+    {
+      bits = (uint8_t)(bits - 8u);
+      if (n >= sizeof pkt) return;
+      pkt[n++] = (uint8_t)(acc >> bits);
+    }
+  }
+  DualRole_Context_t *ctx = DualRole_GetContext();
+  if (n == 0u || !ctx->peer_connected || ctx->peer_conn_handle == 0xFFFF) return;
+  Led_Activity();
+  (void)aci_gatt_clt_write_without_resp(ctx->peer_conn_handle, BLE_GATT_UNENHANCED_ATT_L2CAP_CID,
+                                        VOICE_SERVER_GetWriteCharValueHandle(), n, pkt);
+}
+
 /* ---------------------------------------------------------------- helpers */
 static const char *state_name(uint8_t s)
 {
@@ -346,7 +411,8 @@ static void handle_cmd(char *l)
   while (*arg && *arg != ' ') { arg++; }
   if (*arg) { *arg++ = '\0'; while (*arg == ' ') { arg++; } }
 
-  if (!strcmp(l, "/status") || !strcmp(l, "/s"))      { cmd_status(); }
+  if (!strcmp(l, "/v"))                                { cmd_voice(arg); }
+  else if (!strcmp(l, "/status") || !strcmp(l, "/s")) { cmd_status(); }
   else if (!strcmp(l, "/scan") || !strcmp(l, "/c"))   { cmd_scan(); }
   else if (!strcmp(l, "/list") || !strcmp(l, "/l"))   { print_list(); }
   else if (!strcmp(l, "/link"))                       { cmd_link(arg); }

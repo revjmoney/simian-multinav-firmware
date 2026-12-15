@@ -24,6 +24,7 @@
 #include "dual_role_manager.h"
 #include "module_config.h"
 #include "status_led.h"
+#include "uart_chat_bridge.h"
 
 #define CHAR_VALUE_OFFSET   1
 #define CHAR_CCCD_OFFSET    2
@@ -98,7 +99,11 @@ static void voice_relay(uint16_t from, const uint8_t *data, uint16_t len)
   }
   else if (from == ctx->peer_conn_handle) {
     s_stats.from_peer++;
-    if (!ctx->phone_connected || !s_notify_on) { s_stats.dropped++; return; }
+    if (!ctx->phone_connected || !s_notify_on) {       /* no Bluetooth listener: hand it to the serial bridge */
+      if (ModuleCfg_BridgeOn()) { UartBridge_OnPeerVoice(data, len); s_stats.to_phone++; }
+      else s_stats.dropped++;
+      return;
+    }
     if (aci_gatt_srv_notify(ctx->phone_conn_handle, BLE_GATT_UNENHANCED_ATT_L2CAP_CID,
                             s_notify_decl + CHAR_VALUE_OFFSET, GATT_NOTIFICATION, len, (uint8_t *)data) == BLE_STATUS_SUCCESS)
       s_stats.to_phone++;

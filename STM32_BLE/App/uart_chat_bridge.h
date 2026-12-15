@@ -31,6 +31,7 @@ void    UartBridge_IRQHandler(void);        /* from USART1_IRQHandler           
 int     UartBridge_DebugPutchar(int ch);    /* printf sink (debug, gated + prefixed)  */
 void    UartBridge_OnPeerChat(const uint8_t *data, uint16_t len);   /* far -> UART   */
 void    UartBridge_OnPhoneChat(const uint8_t *data, uint16_t len);  /* our phone/PC  */
+void    UartBridge_OnPeerVoice(const uint8_t *data, uint16_t len);  /* far voice -> "VO> base64" */
 uint8_t UartBridge_LocalScanAllowed(void);  /* lets /scan run with no phone attached  */
 #endif
 
