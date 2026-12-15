@@ -25,6 +25,7 @@
 #include "ble.h"
 #include "gatt_client_app.h"
 #include "uart_chat_bridge.h"
+#include "oled_status.h"
 #include "stm32_seq.h"
 #include "app_ble.h"
 #include "ble_evt.h"
@@ -905,6 +906,7 @@ static void gatt_parse_notification(aci_gatt_clt_notification_event_rp0 *p_evt)
 #if (CFG_UART_CHAT_BRIDGE != 0)
     UartBridge_OnPeerChat(p_evt->Attribute_Value, p_evt->Attribute_Value_Length);
 #endif
+    Oled_OnChat(p_evt->Attribute_Value, p_evt->Attribute_Value_Length, 1);
     if (ctx != NULL && ctx->phone_connected && ctx->phone_conn_handle != 0xFFFF)
     {
       /* Prepare data structure for notification */

@@ -55,6 +55,7 @@
 /* Dual Role Manager & BLE Includes */
 #include "dual_role_manager.h"
 #include "uart_chat_bridge.h"
+#include "oled_status.h"
 #include "ble.h"
 #include "gap_profile.h"
 #include "sensor_server_app.h"  /* For sensor availability tracking */
@@ -441,6 +442,7 @@ int main(void)
   }
   
   printf("=== END IMU INITIALIZATION ===\r\n\r\n");
+  Oled_Init();   /* Simian: optional SSD1306 on CON3 */
   /* ===== END IMU INITIALIZATION ===== */
   
   /* ===== START AUTONOMOUS DMA SCHEDULER - DISABLED ===== */
@@ -463,6 +465,7 @@ int main(void)
     /* USER CODE END WHILE */
     MX_APPE_Process();
     ModuleCfg_Process();   /* Simian: config save/reboot, phone PIN-pairing gate */
+    Oled_Process();        /* Simian: status screen, one page per pass */
 
     /* USER CODE BEGIN 3 */
 #if (CFG_UART_CHAT_BRIDGE != 0)

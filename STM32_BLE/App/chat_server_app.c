@@ -29,6 +29,7 @@
 #include "gatt_client_app.h"
 #include "stm32_seq.h"
 #include "uart_chat_bridge.h"
+#include "oled_status.h"
 #include "module_config.h"
 
 /* Private includes ----------------------------------------------------------*/
@@ -92,6 +93,7 @@ void CHAT_SERVER_Notification(CHAT_SERVER_NotificationEvt_t *p_Notification)
           if(dual_ctx != NULL && dual_ctx->peer_connected && sender_handle == dual_ctx->peer_conn_handle)
           {
             UartBridge_OnPeerChat(g_message_buffer, g_message_length);
+            Oled_OnChat(g_message_buffer, g_message_length, 1);
             if(!dual_ctx->phone_connected)
             {
               return;
@@ -100,6 +102,7 @@ void CHAT_SERVER_Notification(CHAT_SERVER_NotificationEvt_t *p_Notification)
           else if(dual_ctx != NULL && dual_ctx->phone_connected && sender_handle == dual_ctx->phone_conn_handle)
           {
             UartBridge_OnPhoneChat(g_message_buffer, g_message_length);
+            Oled_OnChat(g_message_buffer, g_message_length, 0);
           }
 #endif
           if(dual_ctx != NULL)
