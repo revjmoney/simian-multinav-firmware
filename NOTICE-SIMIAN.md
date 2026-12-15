@@ -18,6 +18,10 @@ Selling it, bundling it with a product, or any other commercial use, by anyone (
 module makers and resellers), needs a separate written commercial license from
 Rev. J. Money / JMSCNC. Ask via https://jmscnc.com or GitHub (@revjmoney).
 
+## Free evaluation license for RFOXiA
+
+RFOXiA may use, test and demo this project internally, free of charge, to evaluate it with their MultiNav modules. This does not include selling it, shipping it in or with a product, or other commercial distribution; that needs a written commercial license from Rev. J. Money / JMSCNC.
+
 ## Third-party code keeps its own license
 
 - RFOXiA MultiNav Pro+ firmware (the code the patches apply to): Apache License 2.0, by RFOXiA.
