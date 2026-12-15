@@ -24,6 +24,31 @@ as the `.cproject`. Flash with an ST-Link:
 STM32_Programmer_CLI -c port=SWD -w firmware.hex -v -rst
 ```
 
+## Links
+
+| What | Where |
+|---|---|
+| Live web page (PC and Android Chrome) | https://revjmoney.github.io/rfoxia-chat/ |
+| Page, docs, case and ready-built downloads | https://github.com/revjmoney/rfoxia-chat |
+| Android app and firmware downloads | https://github.com/revjmoney/rfoxia-chat/releases/latest |
+| Full firmware source | https://github.com/revjmoney/simian-multinav-firmware |
+| Upstream RFOXiA firmware | https://github.com/RFOXiA/MultiNav-Pro-Long-Range-BLE-Module-Firmware-STM32WB07 |
+| RFOXiA | https://rfoxia.com/ |
+
+## Support
+
+If this tool is useful, you can support the work:
+
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-revjmoney-FFB638?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/revjmoney)
+
+- Buy Me a Coffee: https://buymeacoffee.com/revjmoney
+- Patreon: https://www.patreon.com/cw/jmscnc
+- Cash App: https://cash.app/$jms843
+
+## Credits
+
+By Rev. J. Money / JMSCNC. Based on RFOXiA's MultiNav Pro+ firmware and hardware.
+
 ## License
 
 - RFOXiA's and ST's code keeps its own licenses (see [LICENSE](LICENSE) and the headers in each file).
