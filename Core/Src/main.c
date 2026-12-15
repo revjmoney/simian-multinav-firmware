@@ -53,6 +53,7 @@
 
 /* Dual Role Manager & BLE Includes */
 #include "dual_role_manager.h"
+#include "uart_chat_bridge.h"
 #include "ble.h"
 #include "gap_profile.h"
 #include "sensor_server_app.h"  /* For sensor availability tracking */
@@ -353,6 +354,9 @@ int main(void)
   MX_SPI2_Init();
   MX_TIM1_Init();  /* Initialize TIM1 for 10Hz IMU updates */
   /* USER CODE BEGIN 2 */
+#if (CFG_UART_CHAT_BRIDGE != 0)
+  UartBridge_Init();   /* banner + RX interrupt; replaces the "UUUU" UART test */
+#else
   // COMPREHENSIVE UART TEST
   // Test 1: Simple byte transmission
   for(int i = 0; i < 10; i++) {
@@ -363,6 +367,7 @@ int main(void)
   // Test 2: Full message
   char test_msg[] = "\r\n=== UART WORKING ===\r\n";
   HAL_UART_Transmit(&huart1, (uint8_t*)test_msg, sizeof(test_msg)-1, 1000);
+#endif
   
   // Test 3: Printf test
   printf("\r\n=== RFOXIA V1 STARTING ===\r\n");
@@ -457,6 +462,9 @@ int main(void)
     MX_APPE_Process();
 
     /* USER CODE BEGIN 3 */
+#if (CFG_UART_CHAT_BRIDGE != 0)
+    UartBridge_Process();   /* before the deferred-connect block, which may 'continue' */
+#endif
     
     /* ===== DEFERRED PEER CONNECTION PROCESSING ===== */
     /* CRITICAL: Process AFTER MX_APPE_Process() to ensure BLE stack fully settled

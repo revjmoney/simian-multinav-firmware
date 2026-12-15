@@ -172,6 +172,18 @@
  */
 #define CFG_BONDING_MODE                    (1)
 #define CFG_FIXED_PIN                       (111111)
+
+/* UART chat bridge (USART1, PB14 = RX, PB15 = TX).
+ * 1 = lines typed on USART1 are sent as chat to the linked far module and
+ *     far-module chat is printed back as "RX> ..." lines. The debug log is
+ *     muted by default (enable at runtime with "/debug on"; lines get a "# "
+ *     prefix). Phone / Bluetooth behaviour is unchanged.
+ * 0 = stock behaviour (9600 baud debug log only). */
+#ifndef CFG_UART_CHAT_BRIDGE
+#define CFG_UART_CHAT_BRIDGE                (1)
+#endif
+#define CFG_UART_BRIDGE_BAUD                (115200U)  /* 16 MHz USART clock: -0.08 % error */
+#define CFG_UART_BRIDGE_DEBUG_DEFAULT       (0U)
 #define CFG_ENCRYPTION_KEY_SIZE_MAX         (16)
 #define CFG_ENCRYPTION_KEY_SIZE_MIN         (8)
 

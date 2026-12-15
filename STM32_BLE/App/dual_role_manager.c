@@ -18,6 +18,7 @@
 #include "app_common.h"
 #include "app_ble.h"
 #include "dual_role_manager.h"
+#include "uart_chat_bridge.h"
 #include "uart_relay_service.h"
 #include "bconnection_server.h"
 #include "sensor_server_app.h"  /* For updating phone connection handle */
@@ -229,7 +230,12 @@ void DualRole_OnPhoneDisconnected(void)
 
 void DualRole_StartPeerScan(const char *peer_name)
 {
+#if (CFG_UART_CHAT_BRIDGE != 0)
+    /* The UART bridge's /scan may scan with no phone attached. */
+    if (!g_dual_role_ctx.phone_connected && !UartBridge_LocalScanAllowed()) {
+#else
     if (!g_dual_role_ctx.phone_connected) {
+#endif
         APP_DBG_MSG("Cannot scan: Phone not connected\n");
         DualRole_SetState(DUAL_STATE_ERROR);
         return;

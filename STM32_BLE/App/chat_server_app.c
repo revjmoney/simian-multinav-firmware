@@ -28,6 +28,7 @@
 #include "dual_role_manager.h"
 #include "gatt_client_app.h"
 #include "stm32_seq.h"
+#include "uart_chat_bridge.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* Private typedef -----------------------------------------------------------*/
@@ -83,6 +84,22 @@ void CHAT_SERVER_Notification(CHAT_SERVER_NotificationEvt_t *p_Notification)
            * - If from PHONE → relay to PEER
            * - If from PEER → relay to PHONE (NOT back to peer!)
            */
+#if (CFG_UART_CHAT_BRIDGE != 0)
+          /* UART bridge: show far-module chat on USART1 whether or not a phone
+           * is attached (with no phone this message used to be dropped). */
+          if(dual_ctx != NULL && dual_ctx->peer_connected && sender_handle == dual_ctx->peer_conn_handle)
+          {
+            UartBridge_OnPeerChat(g_message_buffer, g_message_length);
+            if(!dual_ctx->phone_connected)
+            {
+              return;
+            }
+          }
+          else if(dual_ctx != NULL && dual_ctx->phone_connected && sender_handle == dual_ctx->phone_conn_handle)
+          {
+            UartBridge_OnPhoneChat(g_message_buffer, g_message_length);
+          }
+#endif
           if(dual_ctx != NULL)
           {
             if(sender_handle == dual_ctx->peer_conn_handle && dual_ctx->phone_connected)

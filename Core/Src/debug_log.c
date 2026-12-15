@@ -24,6 +24,8 @@ volatile LogLevel_t currentLogLevel = DEBUG_LOG_LEVEL;
 static char logBuffer[LOG_BUFFER_SIZE];
 static uint8_t moduleEnabled[LOG_MODULE_ALL] = {1, 1, 1, 1, 1};  // All enabled
 
+#include "app_conf.h"
+#include "uart_chat_bridge.h"
 extern UART_HandleTypeDef huart1;  // Assuming UART1 for debug output
 
 /* Private function prototypes -----------------------------------------------*/
@@ -235,8 +237,13 @@ static const char* DebugLog_GetLevelString(LogLevel_t level)
   */
 static void DebugLog_Output(const char* message)
 {
+#if (CFG_UART_CHAT_BRIDGE != 0)
+    /* Bridge mode: same gated, "# "-prefixed sink as printf */
+    while (*message) { UartBridge_DebugPutchar(*message++); }
+#else
     /* Send via UART */
     HAL_UART_Transmit(&huart1, (uint8_t*)message, strlen(message), USART_TIMEOUT_MS);
+#endif
 }
 
 /************************ (C) COPYRIGHT STMicroelectronics *****END OF FILE****/

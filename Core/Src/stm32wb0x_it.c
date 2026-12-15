@@ -67,6 +67,8 @@ extern I2C_HandleTypeDef hi2c1;
 extern I2C_HandleTypeDef hi2c2;
 extern PKA_HandleTypeDef hpka;
 extern UART_HandleTypeDef huart1;
+#include "app_conf.h"
+#include "uart_chat_bridge.h"
 /* USER CODE BEGIN EV */
 extern TIM_HandleTypeDef htim1;  /* TIM1 for 10Hz IMU updates */
 /* USER CODE END EV */
@@ -157,6 +159,9 @@ void SysTick_Handler(void)
 void USART1_IRQHandler(void)
 {
   /* USER CODE BEGIN USART1_IRQn 0 */
+#if (CFG_UART_CHAT_BRIDGE != 0)
+  UartBridge_IRQHandler();
+#endif
 
   /* USER CODE END USART1_IRQn 0 */
   /* USER CODE BEGIN USART1_IRQn 1 */
