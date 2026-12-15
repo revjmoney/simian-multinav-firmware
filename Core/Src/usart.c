@@ -19,6 +19,7 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "usart.h"
+#include "module_config.h"
 #include "app_conf.h"
 #include "uart_chat_bridge.h"
 
@@ -42,7 +43,8 @@ void MX_USART1_UART_Init(void)
   /* USER CODE END USART1_Init 1 */
   huart1.Instance = USART1;
 #if (CFG_UART_CHAT_BRIDGE != 0)
-  huart1.Init.BaudRate = CFG_UART_BRIDGE_BAUD;
+  /* Simian: one firmware; the saved setting picks bridge (115200) or stock debug (9600) */
+  huart1.Init.BaudRate = ModuleCfg_BridgeOn() ? CFG_UART_BRIDGE_BAUD : 9600;
 #else
   huart1.Init.BaudRate = 9600;
 #endif

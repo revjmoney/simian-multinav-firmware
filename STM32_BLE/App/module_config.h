@@ -42,6 +42,7 @@
 #define MODCFG_CMD_SECURITY   0xC3
 #define MODCFG_CMD_INFO       0xC4
 #define MODCFG_CMD_UNLOCK     0xC5   /* + 6 ASCII digits: unlock this link with the code */
+#define MODCFG_CMD_BRIDGE     0xC6   /* + '1' bridge on / '0' off (UART back to stock debug); saved, reboot */
 
 typedef enum { MODCFG_OK = 0, MODCFG_BAD_ARG, MODCFG_BUSY } ModCfg_Result_t;
 
@@ -50,6 +51,8 @@ const char *ModuleCfg_Name(void);
 uint8_t     ModuleCfg_NameLen(void);
 uint32_t    ModuleCfg_Pin(void);
 uint8_t     ModuleCfg_SecurityOn(void);
+uint8_t     ModuleCfg_BridgeOn(void);             /* UART chat bridge on CON4 enabled? */
+ModCfg_Result_t ModuleCfg_SetBridge(uint8_t on);
 
 ModCfg_Result_t ModuleCfg_SetName(const uint8_t *name, uint16_t len);
 ModCfg_Result_t ModuleCfg_SetPin(const uint8_t *digits, uint16_t len);

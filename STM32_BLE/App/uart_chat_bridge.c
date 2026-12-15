@@ -13,7 +13,7 @@
   *                         <=50-byte UTF-8-safe chunks (one chat message each)
   *     //text              sends "/text" literally
   *     /help /status /scan /list /link N /drop /debug on|off
-  *     /info /name X /pin NNNNNN /security on|off   (Simian: saved, then reboot)
+  *     /info /name X /pin NNNNNN /security on|off /bridge on|off   (Simian: saved, then reboot)
   *
   *  module -> PC (one line each, CRLF):
   *     RX> text            chat from the far module
@@ -38,6 +38,7 @@
 #include "dual_role_manager.h"
 #include "uart_chat_bridge.h"
 #include "module_config.h"
+#include "usart.h"
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -134,6 +135,11 @@ static void out_fmt(const char *fmt, ...)
  * prefixed "# " so they can never be mistaken for chat. */
 int UartBridge_DebugPutchar(int ch)
 {
+  if (!ModuleCfg_BridgeOn()) {                     /* bridge off: stock debug output */
+    uint8_t c = (uint8_t)ch;
+    HAL_UART_Transmit(&huart1, &c, 1, 10);
+    return ch;
+  }
   if (!s_debug) { return ch; }
   if (ch == '\r') { return ch; }
   if (ch == '\n') { raw_puts("\r\n"); s_dbg_mid_line = 0; return ch; }
@@ -145,6 +151,7 @@ int UartBridge_DebugPutchar(int ch)
 /* ---------------------------------------------------------------- input */
 void UartBridge_IRQHandler(void)
 {
+  if (!ModuleCfg_BridgeOn()) return;
   uint32_t isr = USART1->ISR;
   if (isr & (USART_ISR_ORE | USART_ISR_FE | USART_ISR_NE))
   {
@@ -161,6 +168,7 @@ void UartBridge_IRQHandler(void)
 
 void UartBridge_Init(void)
 {
+  if (!ModuleCfg_BridgeOn()) return;               /* UART stays stock debug output */
   s_head = s_tail = 0;
   USART1->ICR = USART_ICR_ORECF | USART_ICR_FECF | USART_ICR_NECF;
   USART1->CR1 |= USART_CR1_RXNEIE_RXFNEIE;
@@ -174,17 +182,20 @@ void UartBridge_Init(void)
 
 uint8_t UartBridge_LocalScanAllowed(void)
 {
+  if (!ModuleCfg_BridgeOn()) return 0;
   return s_local_scan_req;
 }
 
 /* ---------------------------------------------------------------- chat hooks */
 void UartBridge_OnPeerChat(const uint8_t *data, uint16_t len)
 {
+  if (!ModuleCfg_BridgeOn()) return;
   out_line("RX> ", data, len);
 }
 
 void UartBridge_OnPhoneChat(const uint8_t *data, uint16_t len)
 {
+  if (!ModuleCfg_BridgeOn()) return;
   out_line("PH> ", data, len);
 }
 
@@ -346,11 +357,12 @@ static void handle_cmd(char *l)
     out_fmt("# debug %s", s_debug ? "on" : "off");
   }
   else if (!strcmp(l, "/info"))                       { char b[80]; ModuleCfg_Describe(b, sizeof b); out_fmt("%s", b); }
-  else if (!strcmp(l, "/name") || !strcmp(l, "/pin") || !strcmp(l, "/security"))
+  else if (!strcmp(l, "/name") || !strcmp(l, "/pin") || !strcmp(l, "/security") || !strcmp(l, "/bridge"))
   {
     ModCfg_Result_t r;
     if (l[1] == 'n')      r = ModuleCfg_SetName((const uint8_t *)arg, (uint16_t)strlen(arg));
     else if (l[1] == 'p') r = ModuleCfg_SetPin((const uint8_t *)arg, (uint16_t)strlen(arg));
+    else if ((!strcmp(arg, "on") || !strcmp(arg, "off")) && l[1] == 'b') r = ModuleCfg_SetBridge(arg[1] == 'n');
     else if (!strcmp(arg, "on") || !strcmp(arg, "off")) r = ModuleCfg_SetSecurity(arg[1] == 'n');
     else r = MODCFG_BAD_ARG;
     if (r == MODCFG_OK)        out_fmt("CFG OK saved, rebooting");
@@ -360,7 +372,7 @@ static void handle_cmd(char *l)
   else if (!strcmp(l, "/help") || !strcmp(l, "/?"))
   {
     out_fmt("# /status  /scan  /list  /link N  /drop  /debug on|off  (//text sends /text)");
-    out_fmt("# /info  /name X  /pin NNNNNN  /security on|off");
+    out_fmt("# /info  /name X  /pin NNNNNN  /security on|off  /bridge off (UART back to 9600 debug)");
   }
   else { out_fmt("ERR unknown command %s (try /help)", l); }
 }
@@ -516,6 +528,7 @@ static void watchers(void)
 
 void UartBridge_Process(void)
 {
+  if (!ModuleCfg_BridgeOn()) return;
   if (s_overflow) { s_overflow = 0; out_fmt("ERR uart rx overflow"); }
 
   while (s_out_len == 0u && s_tail != s_head)

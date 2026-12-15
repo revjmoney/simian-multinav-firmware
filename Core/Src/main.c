@@ -349,6 +349,7 @@ int main(void)
   MX_RADIO_Init();
   MX_RADIO_TIMER_Init();
   MX_RTC_Init();
+  ModuleCfg_Init();   /* Simian: load saved settings before the UART (bridge on/off picks its baud) */
   MX_USART1_UART_Init();
   MX_RNG_Init();
   MX_PKA_Init();

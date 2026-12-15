@@ -38,7 +38,7 @@ typedef struct {
   uint8_t  security;
   uint8_t  name_len;
   uint8_t  bonds_ok;          /* 0 = wipe bonds at next boot */
-  uint8_t  rsv;
+  uint8_t  uart_off;          /* 0 = UART chat bridge on CON4 (default), 1 = UART left as stock debug output */
   char     name[20];
   uint32_t crc;
 } ModCfg_t;                   /* 36 bytes = 9 words */
@@ -93,6 +93,7 @@ const char *ModuleCfg_Name(void)     { return s_cfg.name; }
 uint8_t     ModuleCfg_NameLen(void)  { return s_cfg.name_len; }
 uint32_t    ModuleCfg_Pin(void)      { return s_cfg.pin; }
 uint8_t     ModuleCfg_SecurityOn(void) { return s_cfg.security; }
+uint8_t     ModuleCfg_BridgeOn(void)   { return s_cfg.uart_off == 0; }
 
 static void save(uint8_t reboot)
 {
@@ -138,12 +139,20 @@ ModCfg_Result_t ModuleCfg_SetSecurity(uint8_t on)
   return MODCFG_OK;
 }
 
+ModCfg_Result_t ModuleCfg_SetBridge(uint8_t on)
+{
+  if (s_sv != SV_IDLE) return MODCFG_BUSY;
+  s_cfg.uart_off = on ? 0 : 1;
+  save(1);                                         /* UART is set up at boot */
+  return MODCFG_OK;
+}
+
 int ModuleCfg_Describe(char *out, int n)
 {
-  return snprintf(out, n, "CFG name=%s sec=%s pin=%s paired=%s",
+  return snprintf(out, n, "CFG name=%s sec=%s pin=%s paired=%s bridge=%s",
                   s_cfg.name, s_cfg.security ? "on" : "off",
                   s_cfg.pin == MODCFG_DEFAULT_PIN ? "default" : "custom",
-                  s_authed ? "yes" : "no");
+                  s_authed ? "yes" : "no", s_cfg.uart_off ? "off" : "on");
 }
 
 uint8_t ModuleCfg_BuildAdvData(uint8_t *o, const uint8_t *bd)
